@@ -451,15 +451,30 @@ body {
 
 .daily-btn strong,
 .daily-btn span,
-.diff-btn .count {
+.diff-btn span {
   display: block;
 }
 
 .daily-btn span,
-.diff-btn .count {
+.diff-btn span,
+.diff-btn .count,
+.daily-btn .count {
   color: var(--muted);
   font-size: 0.82rem;
   margin-top: 2px;
+}
+
+.diff-btn .count,
+.daily-btn .count {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.diff-btn .count span,
+.daily-btn .count span {
+  margin-top: 0;
 }
 
 .daily-btn.current {

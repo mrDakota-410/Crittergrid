@@ -5,9 +5,11 @@ import {
   dailyCompletedCount,
   dailyRandom,
   emptyProgress,
+  formatBestTime,
   hintsForDate,
   normalizeProgress,
   recordBestTime,
+  recordDailyBestTime,
   recordWin,
   totalCompleted,
 } from "../src/progress";
@@ -88,6 +90,30 @@ describe("daily puzzle and progress", () => {
       hard: null,
       expert: null,
     });
+    expect(restored.dailyBestTime).toBeNull();
+  });
+
+  it("keeps saved best times and records a faster daily completion", () => {
+    const restored = normalizeProgress({
+      dailyCompletedDates: ["2026-12-25"],
+      levelCompleted: { "very-easy": 2, easy: 4, medium: 2, hard: 1, expert: 3 },
+      bestTimes: { "very-easy": 80_000, easy: 125_000, medium: 200_000, hard: 240_000, expert: 300_000 },
+      dailyBestTime: 150_000,
+    });
+    expect(restored.levelCompleted.easy).toBe(4);
+    expect(restored.bestTimes.easy).toBe(125_000);
+    expect(restored.dailyBestTime).toBe(150_000);
+    expect(formatBestTime(null)).toBe("—");
+    expect(formatBestTime(102_000)).toBe("01:42");
+
+    const slower = recordDailyBestTime(restored, 180_000);
+    expect(slower.isNewBest).toBe(false);
+    expect(slower.progress.dailyBestTime).toBe(150_000);
+
+    const faster = recordDailyBestTime(restored, 90_000);
+    expect(faster.isNewBest).toBe(true);
+    expect(faster.progress.dailyBestTime).toBe(90_000);
+    expect(faster.progress.bestTimes.easy).toBe(125_000);
   });
 
   it("does not award today's bonus for finishing a previous day's daily puzzle", () => {

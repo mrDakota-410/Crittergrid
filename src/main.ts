@@ -20,14 +20,15 @@ import {
   dailyCompletedCount,
   dailyRandom,
   emptyProgress,
+  formatBestTime,
   formatDailyLabel,
   hintsForDate,
   isDailyComplete,
   localDateKey,
   normalizeProgress,
   recordBestTime,
+  recordDailyBestTime,
   recordWin,
-  totalCompleted,
   type Progress,
 } from "./progress";
 import { generatePuzzle } from "./sudoku";
@@ -133,7 +134,9 @@ function setGame(next: GameState | null, resetTimer = false): void {
   saveGame();
   if (next?.status === "won" && previous?.status !== "won") {
     const before = progress;
-    const best = recordBestTime(progress, next.difficulty, next.elapsedMs);
+    const best = next.dailyDate
+      ? recordDailyBestTime(progress, next.elapsedMs)
+      : recordBestTime(progress, next.difficulty, next.elapsedMs);
     progress = recordWin(best.progress, {
       difficulty: next.difficulty,
       dailyDate: next.dailyDate,
@@ -262,9 +265,7 @@ function renderMenu(state: GameState | null): string {
   const buttons = DIFFICULTIES.map((difficulty) => {
     const current = state && !state.dailyDate && state.difficulty === difficulty ? " current" : "";
     const title = difficulty === "very-easy" ? "Very Easy 6×6" : DIFFICULTY_LABEL[difficulty];
-    const best = progress.bestTimes[difficulty];
-    const bestLabel = best === null ? "Best: —" : `Best: ${formatElapsed(best)}`;
-    return `<button type="button" class="diff-btn${current}" data-difficulty="${difficulty}"><strong>${title}</strong><span>${DIFFICULTY_BLURB[difficulty]}</span><span class="count">Completed: ${progress.levelCompleted[difficulty]} · ${bestLabel}</span></button>`;
+    return `<button type="button" class="diff-btn${current}" data-difficulty="${difficulty}"><strong>${title}</strong><span>${DIFFICULTY_BLURB[difficulty]}</span><span class="count"><span>Completed: ${progress.levelCompleted[difficulty]}</span><span>Best: ${formatBestTime(progress.bestTimes[difficulty])}</span></span></button>`;
   }).join("");
   const restartDisabled = state ? "" : " disabled";
   return `<div class="overlay" data-overlay>
@@ -272,14 +273,13 @@ function renderMenu(state: GameState | null): string {
       <h2 id="menu-title">Crittergrid</h2>
       <p>Place every animal in its row, column, and box.</p>
       <div class="stats-strip">
-        <span>Total completed: ${totalCompleted(progress)}</span>
         <span>${bonusActive ? "Daily bonus: +1 Hint today" : "Daily bonus: locked"}</span>
       </div>
       <button type="button" class="daily-btn${dailyCurrent}" data-daily>
         <strong>Daily Puzzle</strong>
         <span>${formatDailyLabel(today)} · Easy</span>
-        <span>${dailyDone ? "Completed · +1 Hint active today" : "Reward: +1 Hint today"}</span>
-        <span>Daily completed: ${dailyCompletedCount(progress)}</span>
+        <span>${dailyDone ? "+1 Hint active today" : "Reward: +1 Hint today"}</span>
+        <span class="count"><span>Completed: ${dailyCompletedCount(progress)}</span><span>Best: ${formatBestTime(progress.dailyBestTime)}</span></span>
       </button>
       <h3 class="menu-heading">Levels</h3>
       <div class="diff-list">${buttons}</div>

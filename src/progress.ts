@@ -1,5 +1,6 @@
 import { STARTING_HINTS } from "./game";
 import { mulberry32, type Difficulty } from "./sudoku";
+import { formatElapsed } from "./timer";
 
 export const BONUS_HINTS = STARTING_HINTS + 1;
 export const PROGRESS_KEY = "animal-sudoku-progress-v1";
@@ -8,6 +9,7 @@ export interface Progress {
   dailyCompletedDates: string[];
   levelCompleted: Record<Difficulty, number>;
   bestTimes: Record<Difficulty, number | null>;
+  dailyBestTime: number | null;
 }
 
 export function emptyProgress(): Progress {
@@ -15,7 +17,13 @@ export function emptyProgress(): Progress {
     dailyCompletedDates: [],
     levelCompleted: { "very-easy": 0, easy: 0, medium: 0, hard: 0, expert: 0 },
     bestTimes: { "very-easy": null, easy: null, medium: null, hard: null, expert: null },
+    dailyBestTime: null,
   };
+}
+
+export function formatBestTime(elapsedMs: number | null): string {
+  if (elapsedMs === null || !Number.isFinite(elapsedMs) || elapsedMs < 0) return "—";
+  return formatElapsed(elapsedMs);
 }
 
 export function localDateKey(date = new Date()): string {
@@ -89,26 +97,50 @@ export function recordWin(progress: Progress, win: WinRecord): Progress {
   };
 }
 
+function fasterBestTime(
+  previous: number | null,
+  elapsedMs: number,
+): { time: number | null; isNewBest: boolean } {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
+    return { time: previous, isNewBest: false };
+  }
+  const next = Math.floor(elapsedMs);
+  if (previous !== null && next >= previous) {
+    return { time: previous, isNewBest: false };
+  }
+  return { time: next, isNewBest: true };
+}
+
 export function recordBestTime(
   progress: Progress,
   difficulty: Difficulty,
   elapsedMs: number,
 ): { progress: Progress; isNewBest: boolean } {
-  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
-    return { progress, isNewBest: false };
-  }
-  const previous = progress.bestTimes[difficulty];
-  if (previous !== null && elapsedMs >= previous) {
-    return { progress, isNewBest: false };
-  }
+  const result = fasterBestTime(progress.bestTimes[difficulty], elapsedMs);
+  if (!result.isNewBest) return { progress, isNewBest: false };
   return {
     isNewBest: true,
     progress: {
       ...progress,
       bestTimes: {
         ...progress.bestTimes,
-        [difficulty]: Math.floor(elapsedMs),
+        [difficulty]: result.time,
       },
+    },
+  };
+}
+
+export function recordDailyBestTime(
+  progress: Progress,
+  elapsedMs: number,
+): { progress: Progress; isNewBest: boolean } {
+  const result = fasterBestTime(progress.dailyBestTime, elapsedMs);
+  if (!result.isNewBest) return { progress, isNewBest: false };
+  return {
+    isNewBest: true,
+    progress: {
+      ...progress,
+      dailyBestTime: result.time,
     },
   };
 }
@@ -126,10 +158,11 @@ export function normalizeProgress(value: unknown): Progress {
     const count = levels[difficulty];
     return typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   };
-  const readBest = (difficulty: Difficulty): number | null => {
-    const time = times[difficulty];
-    return typeof time === "number" && Number.isFinite(time) && time >= 0 ? Math.floor(time) : null;
-  };
+  const readBest = (value: unknown): number | null =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+  const dailyBest =
+    readBest(raw.dailyBestTime) ??
+    readBest((times as { daily?: unknown }).daily);
   return {
     dailyCompletedDates: dates,
     levelCompleted: {
@@ -140,11 +173,12 @@ export function normalizeProgress(value: unknown): Progress {
       expert: readCount("expert"),
     },
     bestTimes: {
-      "very-easy": readBest("very-easy"),
-      easy: readBest("easy"),
-      medium: readBest("medium"),
-      hard: readBest("hard"),
-      expert: readBest("expert"),
+      "very-easy": readBest(times["very-easy"]),
+      easy: readBest(times.easy),
+      medium: readBest(times.medium),
+      hard: readBest(times.hard),
+      expert: readBest(times.expert),
     },
+    dailyBestTime: dailyBest,
   };
 }
