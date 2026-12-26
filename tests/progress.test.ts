@@ -7,7 +7,9 @@ import {
   emptyProgress,
   formatBestTime,
   hintsForDate,
+  mergeProgress,
   normalizeProgress,
+  parseProgressJson,
   recordBestTime,
   recordDailyBestTime,
   recordWin,
@@ -114,6 +116,52 @@ describe("daily puzzle and progress", () => {
     expect(faster.isNewBest).toBe(true);
     expect(faster.progress.dailyBestTime).toBe(90_000);
     expect(faster.progress.bestTimes.easy).toBe(125_000);
+  });
+
+  it("merges cloud progress by keeping higher counts, faster times, and daily dates", () => {
+    const local = normalizeProgress({
+      dailyCompletedDates: ["2026-12-25"],
+      levelCompleted: { "very-easy": 1, easy: 4, medium: 1, hard: 0, expert: 2 },
+      bestTimes: { "very-easy": 90_000, easy: null, medium: 200_000, hard: null, expert: 300_000 },
+      dailyBestTime: 150_000,
+    });
+    const cloud = normalizeProgress({
+      dailyCompletedDates: ["2026-12-26"],
+      levelCompleted: { "very-easy": 3, easy: 2, medium: 5, hard: 1, expert: 1 },
+      bestTimes: { "very-easy": 70_000, easy: 110_000, medium: 240_000, hard: 180_000, expert: null },
+      dailyBestTime: null,
+    });
+
+    const merged = mergeProgress(local, cloud);
+    expect(merged.levelCompleted).toEqual({
+      "very-easy": 3,
+      easy: 4,
+      medium: 5,
+      hard: 1,
+      expert: 2,
+    });
+    expect(merged.bestTimes).toEqual({
+      "very-easy": 70_000,
+      easy: 110_000,
+      medium: 200_000,
+      hard: 180_000,
+      expert: 300_000,
+    });
+    expect(merged.dailyBestTime).toBe(150_000);
+    expect(merged.dailyCompletedDates).toEqual(["2026-12-25", "2026-12-26"]);
+    expect(dailyCompletedCount(merged)).toBe(2);
+    expect(hintsForDate(merged, "2026-12-26")).toBe(BONUS_HINTS);
+  });
+
+  it("treats invalid cloud JSON as empty progress", () => {
+    const local = normalizeProgress({
+      dailyCompletedDates: ["2026-12-26"],
+      levelCompleted: { easy: 4 },
+      bestTimes: { easy: 102_000 },
+    });
+    expect(parseProgressJson("{not json")).toEqual(emptyProgress());
+    expect(parseProgressJson(null)).toEqual(emptyProgress());
+    expect(mergeProgress(local, parseProgressJson("nope"))).toEqual(local);
   });
 
   it("does not award today's bonus for finishing a previous day's daily puzzle", () => {

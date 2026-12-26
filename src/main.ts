@@ -25,14 +25,16 @@ import {
   hintsForDate,
   isDailyComplete,
   localDateKey,
-  normalizeProgress,
+  mergeProgress,
+  parseProgressJson,
   recordBestTime,
   recordDailyBestTime,
   recordWin,
   type Progress,
 } from "./progress";
-import { generatePuzzle } from "./sudoku";
+import { listenForCloudProgress, readCloudProgress, writeCloudProgress } from "./cloudBackup";
 import { startConfetti, stopConfetti } from "./confetti";
+import { generatePuzzle } from "./sudoku";
 import { isMuted, playAnimal, playVictory, playWrong, setMuted, unlockAudio } from "./sounds";
 import { clockForStatus, formatElapsed, pauseClock, readElapsed, resetClock, startClock, type GameClock } from "./timer";
 import {
@@ -80,15 +82,43 @@ function resumeFromMenu(): void {
 
 function loadProgress(): Progress {
   try {
-    const raw = localStorage.getItem(PROGRESS_KEY);
-    return raw ? normalizeProgress(JSON.parse(raw)) : emptyProgress();
+    return parseProgressJson(localStorage.getItem(PROGRESS_KEY));
   } catch {
     return emptyProgress();
   }
 }
 
-function saveProgress(): void {
+function persistProgressLocally(): void {
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+}
+
+function saveProgress(): void {
+  persistProgressLocally();
+  void writeCloudProgress(JSON.stringify(progress));
+}
+
+function progressSignature(value: Progress): string {
+  return JSON.stringify(value);
+}
+
+async function applyCloudProgress(raw: string | null): Promise<void> {
+  try {
+    const merged = mergeProgress(progress, parseProgressJson(raw));
+    const changed = progressSignature(merged) !== progressSignature(progress);
+    progress = merged;
+    persistProgressLocally();
+    await writeCloudProgress(progressSignature(progress));
+    if (changed) render();
+  } catch {
+    // Keep local progress if iCloud merge fails.
+  }
+}
+
+async function startCloudBackup(): Promise<void> {
+  await listenForCloudProgress((value) => {
+    void applyCloudProgress(value);
+  });
+  await applyCloudProgress(await readCloudProgress());
 }
 
 function todayKey(): string {
@@ -535,6 +565,7 @@ window.addEventListener("keydown", onKey);
 window.addEventListener("pointerdown", unlockFromGesture);
 window.addEventListener("touchstart", unlockFromGesture, { passive: true });
 render();
+void startCloudBackup();
 
 window.setInterval(() => {
   if (!game || game.status !== "playing" || menuOpen) return;

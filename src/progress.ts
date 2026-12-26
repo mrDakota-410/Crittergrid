@@ -145,6 +145,45 @@ export function recordDailyBestTime(
   };
 }
 
+function fasterStoredTime(left: number | null, right: number | null): number | null {
+  if (left === null) return right;
+  if (right === null) return left;
+  return Math.min(left, right);
+}
+
+export function parseProgressJson(raw: string | null | undefined): Progress {
+  if (!raw) return emptyProgress();
+  try {
+    return normalizeProgress(JSON.parse(raw));
+  } catch {
+    return emptyProgress();
+  }
+}
+
+export function mergeProgress(local: Progress, cloud: Progress): Progress {
+  const left = normalizeProgress(local);
+  const right = normalizeProgress(cloud);
+  const dates = [...new Set(left.dailyCompletedDates.concat(right.dailyCompletedDates))].sort();
+  return {
+    dailyCompletedDates: dates,
+    levelCompleted: {
+      "very-easy": Math.max(left.levelCompleted["very-easy"], right.levelCompleted["very-easy"]),
+      easy: Math.max(left.levelCompleted.easy, right.levelCompleted.easy),
+      medium: Math.max(left.levelCompleted.medium, right.levelCompleted.medium),
+      hard: Math.max(left.levelCompleted.hard, right.levelCompleted.hard),
+      expert: Math.max(left.levelCompleted.expert, right.levelCompleted.expert),
+    },
+    bestTimes: {
+      "very-easy": fasterStoredTime(left.bestTimes["very-easy"], right.bestTimes["very-easy"]),
+      easy: fasterStoredTime(left.bestTimes.easy, right.bestTimes.easy),
+      medium: fasterStoredTime(left.bestTimes.medium, right.bestTimes.medium),
+      hard: fasterStoredTime(left.bestTimes.hard, right.bestTimes.hard),
+      expert: fasterStoredTime(left.bestTimes.expert, right.bestTimes.expert),
+    },
+    dailyBestTime: fasterStoredTime(left.dailyBestTime, right.dailyBestTime),
+  };
+}
+
 export function normalizeProgress(value: unknown): Progress {
   const fallback = emptyProgress();
   if (!value || typeof value !== "object") return fallback;
