@@ -1,0 +1,55 @@
+Crittergrid sound clips
+
+These short clips are trimmed and loudness-normalized. They are bundled with
+the app so playback does not depend on a third-party host.
+
+Cat
+  Cat Meow Made with Mouth, Joseph Sardin / BigSoundBank
+  CC0
+  https://bigsoundbank.com/cat-meow-made-with-mouth-s0926.html
+  Human mouth imitation of a drawn-out meow, trimmed to one playful "meeeoooww".
+
+Dog
+  Barking of a Spitz, Joseph Sardin / BigSoundBank
+  CC0
+  https://bigsoundbank.com/barking-of-a-spitz-s0682.html
+
+Bear
+  Bear growls, U.S. Fish & Wildlife Service
+  CC0
+  https://www.fws.gov/video/sound.htm
+  Clip used: the softer second growl, trimmed and gently low-passed.
+
+Fox
+  foxBark2.wav, Setzilla
+  CC0
+  https://freesound.org/people/Setzilla/sounds/173208/
+  Real fox bark, trimmed to three short barks.
+
+Owl
+  Tawny Owl #2, Joseph Sardin / BigSoundBank
+  CC0
+  https://bigsoundbank.com/tawny-owl-2-s1764.html
+
+Frog
+  Myles Moss' Cartoon Frog Ribbit, MylieJoeMoss1996
+  CC0
+  https://freesound.org/people/MylieJoeMoss1996/sounds/741575/
+  Human voice imitation of a cartoon ribbit, trimmed to one drawn-out "riiibbbitt".
+
+Rooster
+  Cock Song #1, Joseph Sardin / BigSoundBank
+  CC0
+  https://bigsoundbank.com/cock-song-1-s0440.html
+
+Elephant
+  Elephant voice - trumpeting, தகவலுழவன்
+  CC0 1.0
+  https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg
+
+Whale
+  Drops of water #1, Joseph Sardin / BigSoundBank
+  CC0
+  https://bigsoundbank.com/water-drops-1-s1384.html
+
+All 9 clips are CC0 or public domain.

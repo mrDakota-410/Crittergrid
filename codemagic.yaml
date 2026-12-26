@@ -1,0 +1,69 @@
+# Codemagic App Store Connect integration:
+# In Codemagic, name the App Store Connect API key integration `codemagic`,
+# or change `integrations.app_store_connect` below to match the name you chose.
+# Replace APP_STORE_APPLE_ID with the numeric Apple ID from App Store Connect
+# (App Information > Apple ID). Until that value is set, the build-number step
+# falls back to Codemagic's BUILD_NUMBER.
+
+workflows:
+  ios-release:
+    name: Crittergrid iOS Release
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.mrdakota.crittergrid
+      vars:
+        BUNDLE_ID: "com.mrdakota.crittergrid"
+        # Capacitor 8 uses Swift Package Manager, so this project has
+        # ios/App/App.xcodeproj and no CocoaPods workspace.
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        # Numeric Apple ID from App Store Connect. Replace this placeholder.
+        APP_STORE_APPLE_ID: "0000000000"
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Build the web app
+        script: npm run build
+      - name: Sync Capacitor iOS project
+        script: npx cap sync ios
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Increment build number
+        script: |
+          #!/bin/sh
+          set -e
+          cd "$CM_BUILD_DIR/ios/App"
+          LATEST_BUILD_NUMBER=""
+          if [ -n "$APP_STORE_APPLE_ID" ] && [ "$APP_STORE_APPLE_ID" != "0000000000" ]; then
+            LATEST_BUILD_NUMBER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || true)
+          fi
+          if [ -z "$LATEST_BUILD_NUMBER" ]; then
+            NEXT_BUILD_NUMBER=$BUILD_NUMBER
+          else
+            NEXT_BUILD_NUMBER=$((LATEST_BUILD_NUMBER + 1))
+            if [ "$NEXT_BUILD_NUMBER" -lt "$BUILD_NUMBER" ]; then
+              NEXT_BUILD_NUMBER=$BUILD_NUMBER
+            fi
+          fi
+          echo "Setting CFBundleVersion to $NEXT_BUILD_NUMBER"
+          agvtool new-version -all "$NEXT_BUILD_NUMBER"
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

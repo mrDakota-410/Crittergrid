@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { STARTING_HINTS } from "../src/game";
+import {
+  BONUS_HINTS,
+  dailyCompletedCount,
+  dailyRandom,
+  emptyProgress,
+  hintsForDate,
+  normalizeProgress,
+  recordBestTime,
+  recordWin,
+  totalCompleted,
+} from "../src/progress";
+import { CLUE_TARGET, clueCount, countSolutions, generatePuzzle, solveByLogic } from "../src/sudoku";
+
+describe("daily puzzle and progress", () => {
+  it("builds the same unique Easy daily puzzle for a given local date", () => {
+    const first = generatePuzzle("easy", dailyRandom("2026-12-26"));
+    const second = generatePuzzle("easy", dailyRandom("2026-12-26"));
+    const otherDay = generatePuzzle("easy", dailyRandom("2026-12-27"));
+
+    expect(first.puzzle).toEqual(second.puzzle);
+    expect(first.solution).toEqual(second.solution);
+    expect(first.puzzle).not.toEqual(otherDay.puzzle);
+    expect(countSolutions(first.puzzle, 2)).toBe(1);
+    expect(solveByLogic(first.puzzle)).toEqual(first.solution);
+    expect(clueCount(first.puzzle)).toBeGreaterThanOrEqual(CLUE_TARGET.easy);
+    expect(clueCount(first.puzzle)).toBeLessThanOrEqual(CLUE_TARGET.easy + 4);
+  });
+
+  it("unlocks the +1 hint bonus on the completion date and expires it the next day", () => {
+    const today = "2026-12-26";
+    const tomorrow = "2026-12-27";
+    let progress = emptyProgress();
+    expect(hintsForDate(progress, today)).toBe(STARTING_HINTS);
+
+    progress = recordWin(progress, { difficulty: "easy", dailyDate: today, today });
+    expect(hintsForDate(progress, today)).toBe(BONUS_HINTS);
+    expect(hintsForDate(progress, today)).toBe(4);
+    expect(hintsForDate(progress, tomorrow)).toBe(STARTING_HINTS);
+  });
+
+  it("counts a daily win once per date and keeps level counts separate", () => {
+    const today = "2026-12-26";
+    let progress = emptyProgress();
+
+    progress = recordWin(progress, { difficulty: "easy", dailyDate: today, today });
+    progress = recordWin(progress, { difficulty: "easy", dailyDate: today, today });
+    expect(dailyCompletedCount(progress)).toBe(1);
+    expect(progress.levelCompleted.easy).toBe(0);
+
+    progress = recordWin(progress, { difficulty: "easy", dailyDate: null, today });
+    progress = recordWin(progress, { difficulty: "medium", dailyDate: null, today });
+    progress = recordWin(progress, { difficulty: "medium", dailyDate: null, today });
+    progress = recordWin(progress, { difficulty: "hard", dailyDate: null, today });
+    progress = recordWin(progress, { difficulty: "expert", dailyDate: null, today });
+
+    expect(progress.levelCompleted).toEqual({ "very-easy": 0, easy: 1, medium: 2, hard: 1, expert: 1 });
+    expect(dailyCompletedCount(progress)).toBe(1);
+    expect(totalCompleted(progress)).toBe(6);
+  });
+
+  it("keeps the fastest completion time for each level", () => {
+    let progress = emptyProgress();
+    const first = recordBestTime(progress, "very-easy", 90_000);
+    expect(first.isNewBest).toBe(true);
+    progress = first.progress;
+    expect(progress.bestTimes["very-easy"]).toBe(90_000);
+
+    const slower = recordBestTime(progress, "very-easy", 120_000);
+    expect(slower.isNewBest).toBe(false);
+    expect(slower.progress.bestTimes["very-easy"]).toBe(90_000);
+
+    const faster = recordBestTime(progress, "very-easy", 45_000);
+    expect(faster.isNewBest).toBe(true);
+    expect(faster.progress.bestTimes["very-easy"]).toBe(45_000);
+    expect(faster.progress.bestTimes.easy).toBeNull();
+
+    const restored = normalizeProgress({
+      dailyCompletedDates: ["2026-12-25"],
+      levelCompleted: { easy: 4, medium: 2, hard: 1, expert: 3 },
+    });
+    expect(restored.levelCompleted.easy).toBe(4);
+    expect(restored.bestTimes).toEqual({
+      "very-easy": null,
+      easy: null,
+      medium: null,
+      hard: null,
+      expert: null,
+    });
+  });
+
+  it("does not award today's bonus for finishing a previous day's daily puzzle", () => {
+    const progress = recordWin(emptyProgress(), {
+      difficulty: "easy",
+      dailyDate: "2026-12-25",
+      today: "2026-12-26",
+    });
+    expect(dailyCompletedCount(progress)).toBe(0);
+    expect(hintsForDate(progress, "2026-12-26")).toBe(STARTING_HINTS);
+  });
+});

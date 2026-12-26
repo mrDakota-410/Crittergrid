@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#F4EFE4"/>
+  <rect x="56" y="56" width="400" height="400" rx="18" fill="#FFFDF8" stroke="#161410" stroke-width="18"/>
+  <path d="M189 56 V456 M323 56 V456 M56 189 H456 M56 323 H456" stroke="#161410" stroke-width="14"/>
+  <path d="M122 56 V456 M256 56 V456 M390 56 V456 M56 122 H456 M56 256 H456 M56 390 H456" stroke="#B7B0A4" stroke-width="4"/>
+  <circle cx="122" cy="122" r="28" fill="#E07A2F"/>
+  <polygon points="104,112 110,86 128,108" fill="#E07A2F"/>
+  <polygon points="140,112 134,86 116,108" fill="#E07A2F"/>
+  <circle cx="256" cy="256" r="30" fill="#2E8B3A"/>
+  <circle cx="242" cy="236" r="12" fill="#3AA34A"/>
+  <circle cx="270" cy="236" r="12" fill="#3AA34A"/>
+  <circle cx="390" cy="390" r="28" fill="#5B3F8C"/>
+  <circle cx="378" cy="388" r="10" fill="#F4EBD8"/>
+  <circle cx="402" cy="388" r="10" fill="#F4EBD8"/>
+</svg>

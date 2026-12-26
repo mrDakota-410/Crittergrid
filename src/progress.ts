@@ -1,0 +1,150 @@
+import { STARTING_HINTS } from "./game";
+import { mulberry32, type Difficulty } from "./sudoku";
+
+export const BONUS_HINTS = STARTING_HINTS + 1;
+export const PROGRESS_KEY = "animal-sudoku-progress-v1";
+
+export interface Progress {
+  dailyCompletedDates: string[];
+  levelCompleted: Record<Difficulty, number>;
+  bestTimes: Record<Difficulty, number | null>;
+}
+
+export function emptyProgress(): Progress {
+  return {
+    dailyCompletedDates: [],
+    levelCompleted: { "very-easy": 0, easy: 0, medium: 0, hard: 0, expert: 0 },
+    bestTimes: { "very-easy": null, easy: null, medium: null, hard: null, expert: null },
+  };
+}
+
+export function localDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function formatDailyLabel(dateKey: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const date = new Date(year, (month ?? 1) - 1, day ?? 1);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+export function dailySeed(dateKey: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < dateKey.length; i++) {
+    hash ^= dateKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+export function dailyRandom(dateKey: string): () => number {
+  return mulberry32(dailySeed(dateKey));
+}
+
+export function dailyCompletedCount(progress: Progress): number {
+  return progress.dailyCompletedDates.length;
+}
+
+export function isDailyComplete(progress: Progress, dateKey: string): boolean {
+  return progress.dailyCompletedDates.includes(dateKey);
+}
+
+export function hintsForDate(progress: Progress, dateKey: string): number {
+  return isDailyComplete(progress, dateKey) ? BONUS_HINTS : STARTING_HINTS;
+}
+
+export function totalCompleted(progress: Progress): number {
+  const levels = progress.levelCompleted;
+  return (
+    levels["very-easy"] + levels.easy + levels.medium + levels.hard + levels.expert + dailyCompletedCount(progress)
+  );
+}
+
+export interface WinRecord {
+  difficulty: Difficulty;
+  dailyDate: string | null;
+  today: string;
+}
+
+export function recordWin(progress: Progress, win: WinRecord): Progress {
+  if (win.dailyDate) {
+    if (win.dailyDate !== win.today || isDailyComplete(progress, win.dailyDate)) {
+      return progress;
+    }
+    return {
+      ...progress,
+      dailyCompletedDates: progress.dailyCompletedDates.concat(win.dailyDate),
+    };
+  }
+
+  return {
+    ...progress,
+    levelCompleted: {
+      ...progress.levelCompleted,
+      [win.difficulty]: progress.levelCompleted[win.difficulty] + 1,
+    },
+  };
+}
+
+export function recordBestTime(
+  progress: Progress,
+  difficulty: Difficulty,
+  elapsedMs: number,
+): { progress: Progress; isNewBest: boolean } {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
+    return { progress, isNewBest: false };
+  }
+  const previous = progress.bestTimes[difficulty];
+  if (previous !== null && elapsedMs >= previous) {
+    return { progress, isNewBest: false };
+  }
+  return {
+    isNewBest: true,
+    progress: {
+      ...progress,
+      bestTimes: {
+        ...progress.bestTimes,
+        [difficulty]: Math.floor(elapsedMs),
+      },
+    },
+  };
+}
+
+export function normalizeProgress(value: unknown): Progress {
+  const fallback = emptyProgress();
+  if (!value || typeof value !== "object") return fallback;
+  const raw = value as Partial<Progress>;
+  const dates = Array.isArray(raw.dailyCompletedDates)
+    ? [...new Set(raw.dailyCompletedDates.filter((date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)))]
+    : [];
+  const levels = raw.levelCompleted ?? fallback.levelCompleted;
+  const times = raw.bestTimes ?? fallback.bestTimes;
+  const readCount = (difficulty: Difficulty): number => {
+    const count = levels[difficulty];
+    return typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  };
+  const readBest = (difficulty: Difficulty): number | null => {
+    const time = times[difficulty];
+    return typeof time === "number" && Number.isFinite(time) && time >= 0 ? Math.floor(time) : null;
+  };
+  return {
+    dailyCompletedDates: dates,
+    levelCompleted: {
+      "very-easy": readCount("very-easy"),
+      easy: readCount("easy"),
+      medium: readCount("medium"),
+      hard: readCount("hard"),
+      expert: readCount("expert"),
+    },
+    bestTimes: {
+      "very-easy": readBest("very-easy"),
+      easy: readBest("easy"),
+      medium: readBest("medium"),
+      hard: readBest("hard"),
+      expert: readBest("expert"),
+    },
+  };
+}
