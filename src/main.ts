@@ -2,18 +2,35 @@ import "./style.css";
 import { ANIMALS, animalBalloonSvg, animalById, animalSvg } from "./animals";
 import {
   animalCounts,
-  deserializeGame,
   eraseCell,
   placeAnimal,
   retryPuzzle,
   selectCell,
-  serializeGame,
   startGame,
   undo,
   useHint,
   createGame,
   type GameState,
 } from "./game";
+import {
+  LEGACY_SAVE_KEY,
+  SAVES_KEY,
+  clearSavedGame,
+  discardStaleDaily,
+  emptySaveBank,
+  getSavedGame,
+  latestSavedGame,
+  mergeSaveBanks,
+  migrateLegacySave,
+  normalizeSaveBank,
+  parseSaveBankJson,
+  putSavedGame,
+  serializeSaveBank,
+  slotForDifficulty,
+  slotForGame,
+  type SaveBank,
+  type SaveSlot,
+} from "./savedGames";
 import { hapticCorrect, hapticHint, hapticWin, hapticWrong } from "./haptics";
 import {
   PROGRESS_KEY,
@@ -49,19 +66,18 @@ import {
   type Difficulty,
 } from "./sudoku";
 
-const SAVE_KEY = "animal-sudoku-save-v1";
-
 const root = document.querySelector<HTMLDivElement>("#app");
 if (!root) throw new Error("Missing #app");
 const app: HTMLDivElement = root;
 
-let game: GameState | null = loadGame();
+let progress: Progress = loadProgress();
+let saves: SaveBank = loadSaveBank();
+let game: GameState | null = latestSavedGame(saves, localDateKey());
 let menuOpen = true;
 let busy = false;
 let clock: GameClock = game
   ? pauseClock(clockForStatus(game.status, game.elapsedMs, Date.now()), Date.now())
   : resetClock();
-let progress: Progress = loadProgress();
 let dailyRewardUnlocked = false;
 let newBestTime = false;
 
@@ -75,7 +91,7 @@ function pauseForMenu(): void {
 function resumeFromMenu(): void {
   menuOpen = false;
   if (game?.status === "playing") {
-    clock = startClock(Date.now(), currentElapsed());
+    clock = startClock(Date.now(), game.elapsedMs);
   }
   render();
 }
@@ -92,22 +108,60 @@ function persistProgressLocally(): void {
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
 }
 
+function persistSavesLocally(): void {
+  localStorage.setItem(SAVES_KEY, serializeSaveBank(saves));
+}
+
+function cloudSnapshot(): string {
+  return JSON.stringify({
+    ...progress,
+    savedGames: JSON.parse(serializeSaveBank(saves)).slots,
+    clearedSlots: saves.cleared,
+  });
+}
+
 function saveProgress(): void {
   persistProgressLocally();
-  void writeCloudProgress(JSON.stringify(progress));
+  persistSavesLocally();
+  void writeCloudProgress(cloudSnapshot());
 }
 
 function progressSignature(value: Progress): string {
   return JSON.stringify(value);
 }
 
+function parseCloudState(raw: string | null): { progress: Progress; saves: SaveBank } {
+  if (!raw) return { progress: emptyProgress(), saves: emptySaveBank() };
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return {
+      progress: parseProgressJson(raw),
+      saves: normalizeSaveBank(parsed),
+    };
+  } catch {
+    return { progress: emptyProgress(), saves: emptySaveBank() };
+  }
+}
+
 async function applyCloudProgress(raw: string | null): Promise<void> {
   try {
-    const merged = mergeProgress(progress, parseProgressJson(raw));
-    const changed = progressSignature(merged) !== progressSignature(progress);
-    progress = merged;
+    const cloud = parseCloudState(raw);
+    const mergedProgress = mergeProgress(progress, cloud.progress);
+    const mergedSaves = discardStaleDaily(mergeSaveBanks(saves, cloud.saves), todayKey());
+    const changed =
+      progressSignature(mergedProgress) !== progressSignature(progress) ||
+      serializeSaveBank(mergedSaves) !== serializeSaveBank(saves);
+    progress = mergedProgress;
+    saves = mergedSaves;
     persistProgressLocally();
-    await writeCloudProgress(progressSignature(progress));
+    persistSavesLocally();
+    if (menuOpen) {
+      game = latestSavedGame(saves, todayKey());
+      clock = game
+        ? pauseClock(clockForStatus(game.status, game.elapsedMs, Date.now()), Date.now())
+        : resetClock();
+    }
+    await writeCloudProgress(cloudSnapshot());
     if (changed) render();
   } catch {
     // Keep local progress if iCloud merge fails.
@@ -129,23 +183,62 @@ function startingHints(): number {
   return hintsForDate(progress, todayKey());
 }
 
-function loadGame(): GameState | null {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (!raw) return null;
-  return deserializeGame(raw);
+function loadSaveBank(): SaveBank {
+  try {
+    const today = localDateKey();
+    let bank = discardStaleDaily(parseSaveBankJson(localStorage.getItem(SAVES_KEY)), today);
+    bank = migrateLegacySave(bank, localStorage.getItem(LEGACY_SAVE_KEY));
+    localStorage.setItem(SAVES_KEY, serializeSaveBank(bank));
+    return bank;
+  } catch {
+    return emptySaveBank();
+  }
 }
 
 function currentElapsed(): number {
   return readElapsed(clock, Date.now());
 }
 
-function saveGame(): void {
-  if (!game) {
-    localStorage.removeItem(SAVE_KEY);
-    return;
+function persistCurrentSlot(): void {
+  if (!game) return;
+  const slot = slotForGame(game);
+  if (game.status === "playing") {
+    game = { ...game, elapsedMs: currentElapsed() };
+    saves = putSavedGame(saves, game);
+  } else {
+    saves = clearSavedGame(saves, slot);
   }
-  game = { ...game, elapsedMs: currentElapsed() };
-  localStorage.setItem(SAVE_KEY, serializeGame(game));
+  persistSavesLocally();
+}
+
+function saveGame(): void {
+  persistCurrentSlot();
+  persistProgressLocally();
+  void writeCloudProgress(cloudSnapshot());
+}
+
+function pauseClockIfPlaying(): void {
+  if (game?.status === "playing") {
+    clock = pauseClock(clock, Date.now());
+  }
+}
+
+function resumeSavedGame(saved: GameState): void {
+  game = { ...saved, elapsedMs: saved.elapsedMs };
+  clock = pauseClock(clockForStatus("playing", saved.elapsedMs, Date.now()), Date.now());
+  menuOpen = false;
+  busy = false;
+  stopConfetti();
+  clock = startClock(Date.now(), saved.elapsedMs);
+  render();
+}
+
+function hasSave(slot: SaveSlot): boolean {
+  return getSavedGame(saves, slot, todayKey()) !== null;
+}
+
+function inProgressBadge(slot: SaveSlot): string {
+  return hasSave(slot) ? `<span class="in-progress">In progress</span>` : "";
 }
 
 function setGame(next: GameState | null, resetTimer = false): void {
@@ -162,6 +255,11 @@ function setGame(next: GameState | null, resetTimer = false): void {
     clock = next.status === "playing" ? startClock(Date.now(), elapsed) : pauseClock(startClock(Date.now(), elapsed), Date.now());
   }
   saveGame();
+  if (next?.status === "lost" && previous?.status !== "lost") {
+    saves = clearSavedGame(saves, slotForGame(next));
+    persistSavesLocally();
+    void writeCloudProgress(cloudSnapshot());
+  }
   if (next?.status === "won" && previous?.status !== "won") {
     const before = progress;
     const best = next.dailyDate
@@ -172,6 +270,7 @@ function setGame(next: GameState | null, resetTimer = false): void {
       dailyDate: next.dailyDate,
       today: todayKey(),
     });
+    saves = clearSavedGame(saves, slotForGame(next));
     newBestTime = best.isNewBest;
     dailyRewardUnlocked = progress.dailyCompletedDates !== before.dailyCompletedDates && Boolean(next.dailyDate);
     saveProgress();
@@ -185,6 +284,10 @@ function setGame(next: GameState | null, resetTimer = false): void {
 }
 
 function startDifficulty(difficulty: Difficulty): void {
+  pauseClockIfPlaying();
+  persistCurrentSlot();
+  saves = clearSavedGame(saves, slotForDifficulty(difficulty));
+  persistSavesLocally();
   busy = true;
   menuOpen = false;
   stopConfetti();
@@ -197,6 +300,10 @@ function startDifficulty(difficulty: Difficulty): void {
 }
 
 function startDaily(): void {
+  pauseClockIfPlaying();
+  persistCurrentSlot();
+  saves = clearSavedGame(saves, "daily");
+  persistSavesLocally();
   busy = true;
   menuOpen = false;
   stopConfetti();
@@ -208,6 +315,29 @@ function startDaily(): void {
     busy = false;
     render();
   }, 20);
+}
+
+function openDifficulty(difficulty: Difficulty): void {
+  pauseClockIfPlaying();
+  persistCurrentSlot();
+  const saved = getSavedGame(saves, slotForDifficulty(difficulty), todayKey());
+  if (saved) {
+    resumeSavedGame(saved);
+    return;
+  }
+  startDifficulty(difficulty);
+}
+
+function openDaily(): void {
+  pauseClockIfPlaying();
+  persistCurrentSlot();
+  saves = discardStaleDaily(saves, todayKey());
+  const saved = getSavedGame(saves, "daily", todayKey());
+  if (saved) {
+    resumeSavedGame(saved);
+    return;
+  }
+  startDaily();
 }
 
 function boardSize(state: GameState): number {
@@ -295,7 +425,7 @@ function renderMenu(state: GameState | null): string {
   const buttons = DIFFICULTIES.map((difficulty) => {
     const current = state && !state.dailyDate && state.difficulty === difficulty ? " current" : "";
     const title = difficulty === "very-easy" ? "Very Easy 6×6" : DIFFICULTY_LABEL[difficulty];
-    return `<button type="button" class="diff-btn${current}" data-difficulty="${difficulty}"><strong>${title}</strong><span>${DIFFICULTY_BLURB[difficulty]}</span><span class="count"><span>Completed: ${progress.levelCompleted[difficulty]}</span><span>Best: ${formatBestTime(progress.bestTimes[difficulty])}</span></span></button>`;
+    return `<button type="button" class="diff-btn${current}" data-open-difficulty="${difficulty}"><div class="level-head"><strong>${title}</strong>${inProgressBadge(difficulty)}</div><span>${DIFFICULTY_BLURB[difficulty]}</span><span class="count"><span>Completed: ${progress.levelCompleted[difficulty]}</span><span>Best: ${formatBestTime(progress.bestTimes[difficulty])}</span></span></button>`;
   }).join("");
   const restartDisabled = state ? "" : " disabled";
   return `<div class="overlay" data-overlay>
@@ -305,8 +435,8 @@ function renderMenu(state: GameState | null): string {
       <div class="stats-strip">
         <span>${bonusActive ? "Daily bonus: +1 Hint today" : "Daily bonus: locked"}</span>
       </div>
-      <button type="button" class="daily-btn${dailyCurrent}" data-daily>
-        <strong>Daily Puzzle</strong>
+      <button type="button" class="daily-btn${dailyCurrent}" data-open-daily>
+        <div class="level-head"><strong>Daily Puzzle</strong>${inProgressBadge("daily")}</div>
         <span>${formatDailyLabel(today)} · Easy</span>
         <span>${dailyDone ? "+1 Hint active today" : "Reward: +1 Hint today"}</span>
         <span class="count"><span>Completed: ${dailyCompletedCount(progress)}</span><span>Best: ${formatBestTime(progress.dailyBestTime)}</span></span>
@@ -441,6 +571,15 @@ function onClick(event: Event): void {
     resumeFromMenu();
     return;
   }
+  if (button.hasAttribute("data-open-daily")) {
+    openDaily();
+    return;
+  }
+  const openDifficultyId = button.getAttribute("data-open-difficulty") as Difficulty | null;
+  if (openDifficultyId) {
+    openDifficulty(openDifficultyId);
+    return;
+  }
   if (button.hasAttribute("data-daily")) {
     startDaily();
     return;
@@ -458,7 +597,8 @@ function onClick(event: Event): void {
     return;
   }
   if (button.hasAttribute("data-menu-new")) {
-    startDifficulty(game.dailyDate ? "easy" : game.difficulty);
+    if (game.dailyDate) startDaily();
+    else startDifficulty(game.difficulty);
     return;
   }
   if (button.hasAttribute("data-new")) {
@@ -576,8 +716,20 @@ window.setInterval(() => {
   node.setAttribute("aria-label", `Elapsed time ${label}`);
 }, 250);
 
-window.addEventListener("pagehide", () => {
+function persistOnHide(): void {
+  pauseClockIfPlaying();
   saveGame();
+}
+
+window.addEventListener("pagehide", persistOnHide);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    persistOnHide();
+    return;
+  }
+  if (!menuOpen && game?.status === "playing") {
+    clock = startClock(Date.now(), game.elapsedMs);
+  }
 });
 
 if ("serviceWorker" in navigator) {

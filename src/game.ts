@@ -247,6 +247,10 @@ export function deserializeGame(raw: string): GameState | null {
     if (typeof parsed.elapsedMs !== "number" || !Number.isFinite(parsed.elapsedMs) || parsed.elapsedMs < 0) {
       parsed.elapsedMs = 0;
     }
+    if (parsed.status !== "playing" && parsed.status !== "won" && parsed.status !== "lost") {
+      parsed.status = "playing";
+    }
+    if (typeof parsed.lastWrongIndex !== "number") parsed.lastWrongIndex = null;
     return parsed;
   } catch {
     return null;
