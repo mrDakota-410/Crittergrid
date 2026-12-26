@@ -1,9 +1,8 @@
 # Codemagic App Store Connect integration:
 # In Codemagic, name the App Store Connect API key integration `codemagic`,
 # or change `integrations.app_store_connect` below to match the name you chose.
-# Replace APP_STORE_APPLE_ID with the numeric Apple ID from App Store Connect
-# (App Information > Apple ID). Until that value is set, the build-number step
-# falls back to Codemagic's BUILD_NUMBER.
+# APP_STORE_APPLE_ID is the numeric Apple ID from App Store Connect
+# (App Information > Apple ID).
 
 workflows:
   ios-release:
@@ -22,8 +21,7 @@ workflows:
         # ios/App/App.xcodeproj and no CocoaPods workspace.
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
-        # Numeric Apple ID from App Store Connect. Replace this placeholder.
-        APP_STORE_APPLE_ID: "0000000000"
+        APP_STORE_APPLE_ID: "6852516340"
       node: 22
       xcode: latest
     scripts:
