@@ -1,23 +1,24 @@
 const MUTE_KEY = "animal-sudoku-muted";
-const SOUND_VERSION = "6";
 
 const SOUND_URLS: Record<number, string> = {
-  1: `/sounds/cat.mp3?v=${SOUND_VERSION}`,
-  2: `/sounds/dog.mp3?v=${SOUND_VERSION}`,
-  3: `/sounds/bear.mp3?v=${SOUND_VERSION}`,
-  4: "/sounds/fox.mp3?v=8",
-  5: `/sounds/owl.mp3?v=${SOUND_VERSION}`,
-  6: `/sounds/frog.mp3?v=${SOUND_VERSION}`,
-  7: `/sounds/rooster.mp3?v=${SOUND_VERSION}`,
-  8: `/sounds/elephant.mp3?v=${SOUND_VERSION}`,
-  9: `/sounds/whale.mp3?v=${SOUND_VERSION}`,
+  1: "./sounds/cat.mp3",
+  2: "./sounds/dog.mp3",
+  3: "./sounds/bear.mp3",
+  4: "./sounds/fox.mp3",
+  5: "./sounds/owl.mp3",
+  6: "./sounds/frog.mp3",
+  7: "./sounds/rooster.mp3",
+  8: "./sounds/elephant.mp3",
+  9: "./sounds/whale.mp3",
 };
 
 let context: AudioContext | null = null;
 let muted = readMuted();
+let silentUnlockPlayed = false;
 const encoded = new Map<number, Promise<ArrayBuffer | null>>();
 const buffers = new Map<number, AudioBuffer>();
 const decoding = new Map<number, Promise<AudioBuffer | null>>();
+const htmlClips = new Map<number, HTMLAudioElement>();
 
 function readMuted(): boolean {
   try {
@@ -47,6 +48,34 @@ function audioContext(): AudioContext | null {
   if (!Ctor) return null;
   if (!context) context = new Ctor();
   return context;
+}
+
+function resumeIfNeeded(ctx: AudioContext): void {
+  if (ctx.state !== "running") {
+    void ctx.resume();
+  }
+}
+
+function whenRunning(ctx: AudioContext, start: () => void): void {
+  if (ctx.state !== "running") {
+    void ctx.resume().then(start).catch(() => undefined);
+    return;
+  }
+  start();
+}
+
+function playSilentUnlock(ctx: AudioContext): void {
+  if (silentUnlockPlayed) return;
+  silentUnlockPlayed = true;
+  try {
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    silentUnlockPlayed = false;
+  }
 }
 
 function fetchClip(id: number): Promise<ArrayBuffer | null> {
@@ -89,33 +118,63 @@ function decodeClip(id: number): Promise<AudioBuffer | null> {
   return task;
 }
 
+function htmlClip(id: number): HTMLAudioElement | null {
+  const url = SOUND_URLS[id];
+  if (!url) return null;
+  const existing = htmlClips.get(id);
+  if (existing) return existing;
+  const audio = new Audio(url);
+  audio.preload = "auto";
+  htmlClips.set(id, audio);
+  return audio;
+}
+
+function playHtmlClip(id: number): void {
+  const audio = htmlClip(id);
+  if (!audio) return;
+  try {
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = 0.95;
+    void audio.play().catch(() => undefined);
+  } catch {
+    // Ignore fallback playback failures.
+  }
+}
+
 function preloadSounds(): void {
   for (const id of Object.keys(SOUND_URLS)) {
     const animal = Number(id);
     void fetchClip(animal);
+    void htmlClip(animal)?.load();
     if (context) void decodeClip(animal);
   }
 }
 
 export function unlockAudio(): void {
   const ctx = audioContext();
-  if (!ctx) return;
-  if (ctx.state === "suspended") {
-    void ctx.resume();
+  if (ctx) {
+    resumeIfNeeded(ctx);
+    playSilentUnlock(ctx);
   }
   preloadSounds();
 }
 
-function playBuffer(buffer: AudioBuffer): void {
+function playBuffer(buffer: AudioBuffer): boolean {
   const ctx = audioContext();
-  if (!ctx) return;
-  const source = ctx.createBufferSource();
-  const gain = ctx.createGain();
-  gain.gain.value = 0.95;
-  source.buffer = buffer;
-  source.connect(gain);
-  gain.connect(ctx.destination);
-  source.start();
+  if (!ctx) return false;
+  try {
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.95;
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function master(ctx: AudioContext): GainNode {
@@ -162,11 +221,7 @@ function playSynth(build: (ctx: AudioContext, now: number, out: AudioNode) => vo
   const ctx = audioContext();
   if (!ctx) return;
   const start = () => build(ctx, ctx.currentTime + 0.01, master(ctx));
-  if (ctx.state === "suspended") {
-    void ctx.resume().then(start).catch(() => undefined);
-    return;
-  }
-  start();
+  whenRunning(ctx, start);
 }
 
 export function playWrong(): void {
@@ -201,22 +256,23 @@ export function playVictory(): void {
 export function playAnimal(id: number): void {
   if (muted) return;
   const ctx = audioContext();
-  if (!ctx) return;
+  if (!ctx) {
+    playHtmlClip(id);
+    return;
+  }
   const start = () => {
     const ready = buffers.get(id);
     if (ready) {
-      playBuffer(ready);
+      if (!playBuffer(ready)) playHtmlClip(id);
       return;
     }
     void decodeClip(id).then((buffer) => {
-      if (buffer && !muted) playBuffer(buffer);
+      if (muted) return;
+      if (buffer && playBuffer(buffer)) return;
+      playHtmlClip(id);
     });
   };
-  if (ctx.state === "suspended") {
-    void ctx.resume().then(start).catch(() => undefined);
-    return;
-  }
-  start();
+  whenRunning(ctx, start);
 }
 
 if (typeof window !== "undefined") {

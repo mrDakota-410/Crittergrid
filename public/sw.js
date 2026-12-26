@@ -1,19 +1,18 @@
-const CACHE = "crittergrid-v16";
-const SOUND_VERSION = "6";
+const CACHE = "crittergrid-v17";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",
   "/privacy.html",
   "/icons/icon-192.png",
-  `/sounds/cat.mp3?v=${SOUND_VERSION}`,
-  `/sounds/dog.mp3?v=${SOUND_VERSION}`,
-  `/sounds/bear.mp3?v=${SOUND_VERSION}`,
-  "/sounds/fox.mp3?v=8",
-  `/sounds/owl.mp3?v=${SOUND_VERSION}`,
-  `/sounds/frog.mp3?v=${SOUND_VERSION}`,
-  `/sounds/rooster.mp3?v=${SOUND_VERSION}`,
-  `/sounds/elephant.mp3?v=${SOUND_VERSION}`,
-  `/sounds/whale.mp3?v=${SOUND_VERSION}`,
+  "/sounds/cat.mp3",
+  "/sounds/dog.mp3",
+  "/sounds/bear.mp3",
+  "/sounds/fox.mp3",
+  "/sounds/owl.mp3",
+  "/sounds/frog.mp3",
+  "/sounds/rooster.mp3",
+  "/sounds/elephant.mp3",
+  "/sounds/whale.mp3",
 ];
 
 self.addEventListener("install", (event) => {
