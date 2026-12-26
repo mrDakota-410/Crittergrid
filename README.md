@@ -1,4 +1,4 @@
-# Crittergrid
+# CritterNine
 
 A mobile-first Progressive Web App: an animal logic puzzle with no repeats in any row, column, or box.
 

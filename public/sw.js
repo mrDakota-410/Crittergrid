@@ -1,4 +1,4 @@
-const CACHE = "crittergrid-v20";
+const CACHE = "crittergrid-v21";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",

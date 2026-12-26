@@ -430,7 +430,7 @@ function renderMenu(state: GameState | null): string {
   const restartDisabled = state ? "" : " disabled";
   return `<div class="overlay" data-overlay>
     <div class="sheet" role="dialog" aria-labelledby="menu-title">
-      <h2 id="menu-title">Crittergrid</h2>
+      <h2 id="menu-title">CritterNine</h2>
       <p>Place every animal in its row, column, and box.</p>
       <div class="stats-strip">
         <span>${bonusActive ? "Daily bonus: +1 Hint today" : "Daily bonus: locked"}</span>
@@ -510,7 +510,7 @@ function render(): void {
   app.innerHTML = `
     <header class="topbar">
       <div class="brand">
-        <h1>Crittergrid</h1>
+        <h1>CritterNine</h1>
         <p>${difficultyLabel}</p>
       </div>
       <div class="top-actions">
@@ -530,7 +530,7 @@ function render(): void {
               <button type="button" class="action-btn undo-btn" data-undo ${state.history.length === 0 || state.status !== "playing" ? "disabled" : ""}>Undo</button>
             </div>
             <div class="board-wrap">
-              <div class="board size-${boardSize(state)}" role="grid" aria-label="Crittergrid board">${renderBoard(state)}</div>
+              <div class="board size-${boardSize(state)}" role="grid" aria-label="CritterNine board">${renderBoard(state)}</div>
             </div>
             <div class="tray${boardSize(state) === 6 ? " tray-6" : ""}">${renderTray(state)}</div>`
           : `<div class="board-wrap"><p>Pick a difficulty to start.</p></div>`

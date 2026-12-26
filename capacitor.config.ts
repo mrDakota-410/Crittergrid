@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.mrdakota.crittergrid",
-  appName: "Crittergrid",
+  appName: "CritterNine",
   webDir: "dist",
 };
 

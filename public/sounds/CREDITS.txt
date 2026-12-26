@@ -1,4 +1,4 @@
-Crittergrid sound clips
+CritterNine sound clips
 
 These short clips are trimmed and loudness-normalized. They are bundled with
 the app so playback does not depend on a third-party host.

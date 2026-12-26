@@ -1,6 +1,6 @@
 {
-  "name": "Crittergrid",
-  "short_name": "Crittergrid",
+  "name": "CritterNine: Animal Sudoku",
+  "short_name": "CritterNine",
   "description": "Animal Logic Puzzle. No repeats in any row, column, or box.",
   "start_url": "/",
   "scope": "/",
