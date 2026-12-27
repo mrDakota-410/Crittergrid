@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
-def keystorePath = System.getenv("CM_KEYSTORE_PATH") ?: System.getenv("CM_KEYSTORE")
-def keystorePassword = System.getenv("CM_KEYSTORE_PASSWORD")
-def keyAlias = System.getenv("CM_KEY_ALIAS")
-def keyPassword = System.getenv("CM_KEY_PASSWORD")
-def hasReleaseSigning = keystorePath && keystorePassword && keyAlias && keyPassword && file(keystorePath).exists()
+def releaseStorePath = System.getenv("CM_KEYSTORE_PATH") ?: System.getenv("CM_KEYSTORE")
+def releaseStorePassword = System.getenv("CM_KEYSTORE_PASSWORD")
+def releaseKeyAlias = System.getenv("CM_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("CM_KEY_PASSWORD")
+def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStorePath).exists()
 
 android {
     namespace = "com.mrdakota.crittergrid"
@@ -25,10 +25,10 @@ android {
     signingConfigs {
         release {
             if (hasReleaseSigning) {
-                storeFile file(keystorePath)
-                storePassword keystorePassword
-                keyAlias keyAlias
-                keyPassword keyPassword
+                storeFile file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
