@@ -13,16 +13,17 @@ interface CloudBackupPlugin {
 
 const CloudBackup = registerPlugin<CloudBackupPlugin>("CloudBackup");
 
-function isIosNative(): boolean {
+function isNativeCloudPlatform(): boolean {
   try {
-    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
+    const platform = Capacitor.getPlatform();
+    return Capacitor.isNativePlatform() && (platform === "ios" || platform === "android");
   } catch {
     return false;
   }
 }
 
 export async function readCloudProgress(): Promise<string | null> {
-  if (!isIosNative()) return null;
+  if (!isNativeCloudPlatform()) return null;
   try {
     const result = await CloudBackup.read({ key: CLOUD_PROGRESS_KEY });
     return typeof result.value === "string" ? result.value : null;
@@ -32,23 +33,23 @@ export async function readCloudProgress(): Promise<string | null> {
 }
 
 export async function writeCloudProgress(value: string): Promise<void> {
-  if (!isIosNative()) return;
+  if (!isNativeCloudPlatform()) return;
   try {
     await CloudBackup.write({ key: CLOUD_PROGRESS_KEY, value });
   } catch {
-    // Local gameplay should continue even if iCloud is unavailable.
+    // Local gameplay should continue even if cloud backup is unavailable.
   }
 }
 
 export async function listenForCloudProgress(
   onChange: (value: string | null) => void,
 ): Promise<void> {
-  if (!isIosNative()) return;
+  if (!isNativeCloudPlatform()) return;
   try {
     await CloudBackup.addListener("cloudChange", (event) => {
       onChange(typeof event.value === "string" ? event.value : null);
     });
   } catch {
-    // Ignore listener setup failures on unsupported builds.
+    // Android Auto Backup restores on reinstall and does not emit live iCloud-style updates.
   }
 }

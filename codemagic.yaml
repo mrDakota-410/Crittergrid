@@ -65,3 +65,36 @@ workflows:
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
+
+  android-release:
+    name: CritterNine Android Release
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      vars:
+        PACKAGE_NAME: "com.mrdakota.crittergrid"
+      node: 22
+      java: 21
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Build the web app
+        script: npm run build
+      - name: Sync Capacitor Android project
+        script: npx cap sync android
+      - name: Build Android release artifacts
+        script: |
+          #!/bin/sh
+          set -e
+          cd "$CM_BUILD_DIR/android"
+          chmod +x ./gradlew
+          if [ -n "$CM_KEYSTORE_PATH" ] || [ -n "$CM_KEYSTORE" ]; then
+            echo "Release signing environment detected"
+          else
+            echo "No CM_KEYSTORE configured; release builds will use the debug signing fallback"
+          fi
+          ./gradlew bundleRelease assembleRelease assembleDebug
+    artifacts:
+      - android/app/build/outputs/**/*.aab
+      - android/app/build/outputs/**/*.apk
+      - android/app/build/outputs/**/mapping.txt

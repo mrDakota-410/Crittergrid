@@ -11,9 +11,13 @@
     "icons": "node scripts/make-icons.mjs",
     "deploy": "npm run build && wrangler deploy",
     "ios:sync": "npm run build && npx cap sync ios",
-    "ios:open": "npx cap open ios"
+    "ios:open": "npx cap open ios",
+    "android:icons": "node scripts/make-android-icons.mjs",
+    "cap:sync:android": "npm run build && npx cap sync android",
+    "android:sync": "npm run cap:sync:android"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.7.2",
     "@capacitor/cli": "^8.7.2",
     "@capacitor/ios": "^8.7.2",
     "sharp": "^0.34.5",
