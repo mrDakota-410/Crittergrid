@@ -631,6 +631,149 @@ body {
   gap: 6px;
 }
 
+.trail {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  padding: 14px 12px 16px;
+  box-shadow: var(--shadow);
+}
+
+.trail h2 {
+  margin: 0 0 4px;
+  font-size: 1.45rem;
+}
+
+.trail p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.trail-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.trail-bar {
+  height: 10px;
+  margin: 8px 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #efe8da;
+  overflow: hidden;
+}
+
+.trail-bar span {
+  display: block;
+  height: 100%;
+  background: #3f9d4a;
+}
+
+.trail-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.trail-tab {
+  flex: 1;
+  min-height: 36px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.trail-tab.current {
+  background: #fff4cc;
+}
+
+.camp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.camp {
+  appearance: none;
+  min-height: 78px;
+  padding: 6px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #f7f1e4;
+  color: var(--ink);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.camp .animal-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.camp strong {
+  font-size: 0.92rem;
+}
+
+.camp-stars,
+.camp-play,
+.camp-locked,
+.camp-hint {
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.camp-stars {
+  color: #c48a12;
+  letter-spacing: 0.04em;
+}
+
+.camp.cleared {
+  background: #e7f6ea;
+}
+
+.camp.play {
+  background: #fff4cc;
+}
+
+.camp.locked {
+  color: #9a9286;
+  border-color: #cfc6b8;
+  background: #f3eee4;
+}
+
+.camp.reward {
+  background: #fff4cc;
+  border-color: #b8860b;
+}
+
+.camp.locked.reward {
+  background: #fbf3d8;
+}
+
+.camp:disabled {
+  cursor: default;
+}
+
+.modal .camp-stars {
+  margin: 0 0 6px;
+  font-size: 1.3rem;
+}
+
 .balloons,
 .confetti {
   position: fixed;

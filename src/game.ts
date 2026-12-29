@@ -12,7 +12,7 @@ import {
 
 export const MAX_STRIKES = 3;
 export const STARTING_HINTS = 3;
-export const MAX_HINTS = 4;
+export const MAX_HINTS = 16;
 
 export interface Move {
   index: number;
@@ -35,9 +35,15 @@ export interface GameState {
   lastWrongIndex: number | null;
   elapsedMs: number;
   dailyDate: string | null;
+  camp: number | null;
 }
 
-export function createGame(puzzle: Puzzle, hints = STARTING_HINTS, dailyDate: string | null = null): GameState {
+export function createGame(
+  puzzle: Puzzle,
+  hints = STARTING_HINTS,
+  dailyDate: string | null = null,
+  camp: number | null = null,
+): GameState {
   return {
     difficulty: puzzle.difficulty,
     puzzle: cloneGrid(puzzle.puzzle),
@@ -51,6 +57,7 @@ export function createGame(puzzle: Puzzle, hints = STARTING_HINTS, dailyDate: st
     lastWrongIndex: null,
     elapsedMs: 0,
     dailyDate,
+    camp: dailyDate ? null : camp,
   };
 }
 
@@ -166,6 +173,7 @@ export function retryPuzzle(state: GameState, hints = STARTING_HINTS): GameState
     },
     hints,
     state.dailyDate,
+    state.camp ?? null,
   );
 }
 
@@ -251,6 +259,10 @@ export function deserializeGame(raw: string): GameState | null {
       parsed.status = "playing";
     }
     if (typeof parsed.lastWrongIndex !== "number") parsed.lastWrongIndex = null;
+    if (typeof parsed.camp !== "number" || !Number.isInteger(parsed.camp) || parsed.camp < 1 || parsed.camp > 100) {
+      parsed.camp = parsed.dailyDate ? null : 1;
+    }
+    if (parsed.dailyDate) parsed.camp = null;
     return parsed;
   } catch {
     return null;
